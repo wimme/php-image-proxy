@@ -54,7 +54,7 @@ class ImageProxy {
 
     public function output($type = 'jpeg', $compression = 75) {
         $this->outputHeader($type);
-        $this->save($type, NULL, $compression);
+        return $this->save($type, NULL, $compression);
     }
 
     public function save($type = 'jpeg', $filename, $compression = 75) {
