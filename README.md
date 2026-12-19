@@ -38,6 +38,24 @@ Width is selected in this order:
 
 The resulting width is then adjusted for the configured cache buckets and limited to the source width, as described below. For example, `/photos/example.jpg?vw=800&dpr=1.5&p=50` requests 600 pixels before these limits. `/photos/example.jpg?w=600` requests 600 pixels directly.
 
+### Responsive images
+
+Use `srcset` and `sizes` to let the browser choose an appropriate image width, including in browsers that do not send Client Hints:
+
+```html
+<img src="/photos/example.jpg?w=600"
+     srcset="/photos/example.jpg?w=300 300w,
+             /photos/example.jpg?w=600 600w,
+             /photos/example.jpg?w=1200 1200w"
+     sizes="(min-width: 600px) 600px, 100vw"
+     style="width: 100%; max-width: 600px; height: auto"
+     alt="Example">
+```
+
+The browser uses `sizes` and the device's pixel density to select a candidate. The explicit `w` values override Client Hint sizing. Adjust `sizes` and the CSS to match your layout.
+
+Each `w` descriptor must match the actual width returned by the proxy. This example assumes the source is at least 1200 pixels wide and `$cached_widths` contains the default 300, 600, and 1200 pixel buckets. For smaller sources or different buckets, choose candidates that match the resulting widths; the proxy rounds requests to cache buckets and never enlarges the source.
+
 ### Client Hints
 
 The proxy requests `Sec-CH-Viewport-Width`, `Sec-CH-Width`, and `Sec-CH-DPR` using `Accept-CH`. `Sec-CH-Viewport-Width` is a viewport width in CSS pixels; `Sec-CH-Width` is a requested image width in physical pixels and already accounts for DPR. When `Sec-CH-Width` or `w` is used, `dpr` and `p` do not scale it.
