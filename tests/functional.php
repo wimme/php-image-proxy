@@ -463,6 +463,13 @@ try {
     list($status, $body) = $request('w=200', '*/*', '-', '/photo..png');
     $assert($status === 404 && $body === '', 'Cache symlink outside the root is rejected');
 
+    $writeConfig(array(100, 200, 300), 40000);
+    $image = imagecreatetruecolor(401, 100);
+    imagepng($image, $imageRoot . '/oversized.png');
+    unset($image);
+    $cachePath('oversized.png', 100);
+    $cachePath('image.png', 100);
+
     $server = proc_open(
         array(PHP_BINARY, '-S', '127.0.0.1:0', 'index.php'),
         array(0 => array('pipe', 'r'), 1 => array('pipe', 'w'), 2 => array('pipe', 'w')),
@@ -529,14 +536,8 @@ try {
         list($status, $headers, $body) = $httpRequest('/image.png?w=invalid', array('Accept: image/jpeg'));
         $assert($status === 400 && ($headers['cache-control'] ?? '') === 'no-store', 'Invalid dimensions return a non-cacheable 400');
 
-        try {
-            $writeConfig(array(100, 200, 300), 39999);
-            list($status, $headers, $body) = $httpRequest('/image.png?w=100', array('Accept: image/jpeg'));
-            $assert($status === 403 && ($headers['cache-control'] ?? '') === 'no-store', 'Oversized sources return a non-cacheable 403');
-        }
-        finally {
-            $writeConfig(array(100, 200, 300));
-        }
+        list($status, $headers, $body) = $httpRequest('/oversized.png?w=100', array('Accept: image/jpeg'));
+        $assert($status === 403 && ($headers['cache-control'] ?? '') === 'no-store', 'Oversized sources return a non-cacheable 403');
 
         list($status, $headers, $body) = $httpRequest('/photo..png?w=200', array('Accept: image/jpeg'));
         $assert($status === 404 && ($headers['cache-control'] ?? '') === 'no-store'
@@ -600,7 +601,7 @@ finally {
     foreach(array(
         'index.php', 'image.inc.php', 'config.inc.php', 'outside.png',
         'images/image.png', 'images/image.jpg', 'images/image.gif', 'images/not-an-image.txt',
-        'images/transparent.png', 'images/wide.png', 'images/wrong.jpg', 'images/palette.gif', 'images/palette.png',
+        'images/transparent.png', 'images/wide.png', 'images/wrong.jpg', 'images/palette.gif', 'images/palette.png', 'images/oversized.png',
         'images/empty-output.png', 'images/a.png', 'images/a.png.jpeg/b.png', 'images/generation.png',
         'images/race-metadata.png', 'images/race-decode.png',
         'images/photo..png', 'images/outside-link.png',
