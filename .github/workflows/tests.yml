@@ -31,3 +31,25 @@ jobs:
 
       - name: Run functional tests
         run: php tests/functional.php
+
+  avif:
+    runs-on: ubuntu-latest
+    container: php:8.3-cli
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install GD with AVIF support
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends libavif-dev libjpeg62-turbo-dev libpng-dev libwebp-dev
+          docker-php-ext-configure gd --with-avif --with-jpeg --with-webp
+          docker-php-ext-install -j2 gd exif
+
+      - name: Verify AVIF support
+        run: php -r 'if (empty(gd_info()["AVIF Support"]) || !function_exists("imageavif") || !function_exists("imagecreatefromavif")) { fwrite(STDERR, "GD AVIF support is required\n"); exit(1); }'
+
+      - name: Run functional tests
+        run: php tests/functional.php

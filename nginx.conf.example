@@ -1,0 +1,20 @@
+server {
+    listen 80;
+    server_name images.example.com;
+    root /srv/php-image-proxy;
+
+    location ^~ /cache/ {
+        return 404;
+    }
+
+    location = /index.php {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME /srv/php-image-proxy/index.php;
+        fastcgi_param SCRIPT_NAME /index.php;
+        fastcgi_pass unix:/run/php/php-fpm.sock;
+    }
+
+    location / {
+        rewrite ^ /index.php last;
+    }
+}

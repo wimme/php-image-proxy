@@ -53,9 +53,12 @@ try {
     copy(__DIR__ . '/../image.inc.php', $directory . '/image.inc.php');
     mkdir($directory . '/images');
     $imageRoot = $directory . '/images';
-    $config = preg_replace('/\?>\s*$/D', '', file_get_contents(__DIR__ . '/../config.inc.php'));
+    $config = file_get_contents(__DIR__ . '/../config.local.example.php');
+    if($config === false) {
+        throw new RuntimeException('Unable to read example configuration');
+    }
     $writeConfig = function($widths, $maxPixels = 25000000) use ($directory, $imageRoot, $config) {
-        file_put_contents($directory . '/config.inc.php', $config
+        file_put_contents($directory . '/config.local.php', $config
             . "\n\$path = " . var_export($imageRoot, true) . ';'
             . "\n\$cached_widths = " . var_export($widths, true) . ';'
             . "\n\$max_source_pixels = " . $maxPixels . ";\n");
@@ -136,6 +139,13 @@ try {
             throw new RuntimeException($message);
         }
     };
+
+    unlink($directory . '/config.local.php');
+    list($status, $body, $errors, $exitCode) = $request('w=80', '*/*', '-', '/image.png', array(),
+        array('-d', 'display_errors=0', '-d', 'log_errors=1'), true, 'normal', true);
+    $assert($exitCode !== 0 && $body === '' && strpos($errors, 'Not able to read config.local.php') !== false,
+        'Missing local configuration fails explicitly');
+    $writeConfig(array());
 
     foreach(array('/', '-') as $path) {
         list($status, $body) = $request('', '*/*', '-', $path);
@@ -471,7 +481,7 @@ try {
     $cachePath('image.png', 100);
 
     $server = proc_open(
-        array(PHP_BINARY, '-S', '127.0.0.1:0', 'index.php'),
+        array(PHP_BINARY, '-d', 'display_errors=0', '-d', 'log_errors=1', '-S', '127.0.0.1:0', 'index.php'),
         array(0 => array('pipe', 'r'), 1 => array('pipe', 'w'), 2 => array('pipe', 'w')),
         $serverPipes,
         $directory
@@ -504,6 +514,16 @@ try {
             }
             return array((int) $status[1], $responseHeaders, $body);
         };
+
+        rename($directory . '/config.local.php', $directory . '/config.local.saved.php');
+        try {
+            list($status, $headers, $body) = $httpRequest('/image.png?w=100', array('Accept: image/jpeg'));
+            $assert($status === 500 && $body === '' && ($headers['cache-control'] ?? '') === 'no-store',
+                'Missing local configuration returns a non-cacheable 500');
+        }
+        finally {
+            rename($directory . '/config.local.saved.php', $directory . '/config.local.php');
+        }
 
         list($status, $headers, $body) = $httpRequest('/image.png?vw=101&dpr=1.5', array('Accept: image/jpeg'));
         $assert($status === 200 && isset($headers['etag'], $headers['vary'], $headers['content-type'])
@@ -599,7 +619,7 @@ finally {
         }
     }
     foreach(array(
-        'index.php', 'image.inc.php', 'config.inc.php', 'outside.png',
+        'index.php', 'image.inc.php', 'config.local.php', 'outside.png',
         'images/image.png', 'images/image.jpg', 'images/image.gif', 'images/not-an-image.txt',
         'images/transparent.png', 'images/wide.png', 'images/wrong.jpg', 'images/palette.gif', 'images/palette.png', 'images/oversized.png',
         'images/empty-output.png', 'images/a.png', 'images/a.png.jpeg/b.png', 'images/generation.png',

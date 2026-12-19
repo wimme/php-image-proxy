@@ -8,8 +8,10 @@ header_register_callback(function() {
     }
 });
 
-if(!@include __DIR__ . '/config.inc.php')
-    throw new RuntimeException('Error: Not able to read config.inc.php');
+$localConfig = __DIR__ . '/config.local.php';
+if(!is_file($localConfig))
+    throw new RuntimeException('Error: Not able to read config.local.php');
+require $localConfig;
 if(!@include __DIR__ . '/image.inc.php')
     throw new RuntimeException('Error: Not able to read image.inc.php');
 

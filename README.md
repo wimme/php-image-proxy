@@ -6,17 +6,37 @@ Serves local images resized to the requested width and encoded as JPEG, WebP, or
 
 - PHP with the GD and EXIF extensions. CI targets PHP 8.2 through 8.6.
 - GD support for the source and output formats you intend to use.
-- Configure the absolute image directory in `config.inc.php`. When caching is enabled, PHP must be able to create and write its `cache` subdirectory.
-- Route image requests to `index.php`; do not serve source images directly if they must pass through the proxy. Keep the image directory outside the web document root and block external requests to `/cache/`.
-- Only trusted processes should be able to modify the image and cache directories.
 
-For local development, run `php -S 127.0.0.1:8080 index.php`. This server is not intended for production.
+### Quick start
+
+1. Place the project on your web server and copy `config.local.example.php` to `config.local.php`.
+2. Set `$path` in `config.local.php` to the absolute path of an existing image directory. Adjust `$cached_widths` and `$max_source_pixels` if needed.
+3. Give PHP read access to that directory. If caching is enabled, PHP must also be able to create and write its `cache` subdirectory.
+4. Configure your server using the [production deployment](#production-deployment) instructions below.
+5. Request `https://images.example.com/example.jpg?w=600`, replacing the hostname and image path with your own.
+
+`config.local.php` is required and ignored by Git.
+
+Existing installations should back up their `config.inc.php` before updating and transfer their settings into `config.local.php`. If a local configuration already exists, merge the settings into it. `config.inc.php` is no longer used.
+
+### Production deployment
+
+Use a dedicated virtual host and route image requests to `index.php`. Keep the image directory outside the web document root, block external requests to `/cache/`, and allow only trusted processes to modify the image and cache directories. The proxy has no authentication: anyone who can reach it can request images in the configured directory if they know or discover their paths. Do not configure it to serve private images.
 
 In the production PHP configuration, set `display_errors=Off`, `display_startup_errors=Off`, and `log_errors=On`. These settings must be in PHP's configuration to cover errors before application code runs.
+
+**Apache 2.4:** Set the dedicated virtual host's document root to the project directory and configure a PHP handler for `index.php`. Enable `mod_rewrite` and set `AllowOverride FileInfo Options=Indexes,MultiViews,FollowSymLinks` for that directory so the supplied [`.htaccess`](.htaccess) can apply its rules.
+
+**Nginx with PHP-FPM:** Copy [`nginx.conf.example`](nginx.conf.example) to your Nginx configuration, replace the hostname, project paths, and PHP-FPM socket, and enable the server configuration. Nginx does not read `.htaccess`.
+
+Configure HTTPS at the server or a trusted reverse proxy. The Nginx example listens over HTTP for brevity. Verify that requests for image paths reach the proxy, `/cache/` is blocked, and project files and source images cannot be downloaded directly. Do not add a generic static-file or PHP handler that bypasses these routes. If Apache ignores `.htaccess`, its protections do not apply; confirm the override is active before exposing the server.
+
+For local development only, you can instead run `php -S 127.0.0.1:8080 index.php` from the project directory and request `http://127.0.0.1:8080/example.jpg?w=600`. PHP's built-in server is not intended for production.
 
 ## Image requests
 
 Request an image by its path relative to the configured image directory, for example `/photos/example.jpg`. The proxy reads JPEG, GIF, PNG, BMP, WebP, and AVIF sources when the corresponding GD decoder is available. It preserves the aspect ratio and never enlarges an image beyond its source width.
+Animated GIFs are output as still images.
 
 ### URL parameters
 
@@ -108,4 +128,8 @@ If a cache miss cannot be written, the proxy logs an error and returns HTTP 500 
 
 ## Tests
 
-Run `php tests/functional.php`. The tests require GD, EXIF, `proc_open`, and loopback network access. AVIF-specific cases run only when the AVIF encoder is available.
+Run `php tests/functional.php`. The tests require GD, EXIF, `proc_open`, and loopback network access. AVIF-specific cases run only when the AVIF encoder is available; CI has a separate job that builds GD with AVIF support and requires those cases to run.
+
+## License and security
+
+This project is available under the [MIT License](LICENSE). See [SECURITY.md](SECURITY.md) for private vulnerability reporting.

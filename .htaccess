@@ -1,0 +1,6 @@
+Options -Indexes -MultiViews +FollowSymLinks
+
+RewriteEngine On
+RewriteRule ^cache(?:/|$) - [R=404,L]
+RewriteRule ^index\.php$ - [END]
+RewriteRule ^ index.php [END]
