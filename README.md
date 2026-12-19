@@ -17,8 +17,6 @@ Serves local images resized to the requested width and encoded as JPEG, WebP, or
 
 `config.local.php` is required and ignored by Git.
 
-Existing installations should back up their `config.inc.php` before updating and transfer their settings into `config.local.php`. If a local configuration already exists, merge the settings into it. `config.inc.php` is no longer used.
-
 ### Production deployment
 
 Use a dedicated virtual host and route image requests to `index.php`. Keep the image directory outside the web document root, block external requests to `/cache/`, and allow only trusted processes to modify the image and cache directories. The proxy has no authentication: anyone who can reach it can request images in the configured directory if they know or discover their paths. Do not configure it to serve private images.
